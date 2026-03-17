@@ -84,15 +84,7 @@ export function CalendarView() {
           {dates.map((d, i) => (
             <div key={i} className={`cal-dh ${isToday(d) ? 'today' : ''}`}>
               <span>{DAYS[i]}</span>
-              <span style={{
-                fontFamily: 'var(--head)',
-                fontSize: 16,
-                letterSpacing: 1,
-                display: 'block',
-                marginTop: 1,
-                color: isToday(d) ? 'var(--acid)' : undefined,
-                textShadow: isToday(d) ? '0 0 10px var(--acid)' : undefined,
-              }}>{d.getDate()}</span>
+              <span className="day-num">{d.getDate()}</span>
             </div>
           ))}
         </div>

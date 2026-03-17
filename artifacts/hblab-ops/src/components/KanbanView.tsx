@@ -28,7 +28,7 @@ export function KanbanView() {
                     <span className="s-dot" style={{ background: sm.dot, boxShadow: `0 0 6px ${sm.dot}` }}></span>
                     {sm.label}
                   </div>
-                  <div className="kcc">{cards.length}</div>
+                  <div className="kcc" style={{ background: sm.dot, boxShadow: `0 0 8px ${sm.dot}44` }}>{cards.length}</div>
                 </div>
                 <div className="kb-cards">
                   {cards.map(it => {

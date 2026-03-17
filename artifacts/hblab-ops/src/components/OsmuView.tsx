@@ -48,6 +48,9 @@ export function OsmuView() {
                   {it.osmuGenerated ? '↻ REGEN' : '✨ GEN'}
                 </button>
               </div>
+              <div className="osmu-progress">
+                <div className="osmu-progress-fill" style={{ width: it.osmuGenerated ? '100%' : '0%' }}></div>
+              </div>
             </div>
           );
         })}
