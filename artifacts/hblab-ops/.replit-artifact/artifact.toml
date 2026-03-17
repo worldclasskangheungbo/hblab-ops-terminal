@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "HBLAB OPS TERMINAL"
+version = "1.0.0"
+id = "artifacts/hblab-ops"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 23184
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/hblab-ops run dev"
+
+[services.env]
+PORT = "23184"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/hblab-ops", "run", "build"]
+publicDir = "artifacts/hblab-ops/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"

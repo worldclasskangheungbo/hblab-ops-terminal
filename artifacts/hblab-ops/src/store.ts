@@ -1,0 +1,174 @@
+import { create } from 'zustand';
+import { CH_NICHES, CH_COLORS, ContentItem, Channel, YtVideo } from './types';
+
+export type ViewType = 'cal' | 'kanban' | 'yt' | 'osmu';
+
+function uid(): string {
+  return 'ev_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+}
+
+function fmt(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+function getMonday(d: Date): Date {
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  const m = new Date(d);
+  m.setDate(diff);
+  m.setHours(0, 0, 0, 0);
+  return m;
+}
+
+function addDays(d: Date, n: number): Date {
+  const r = new Date(d);
+  r.setDate(r.getDate() + n);
+  return r;
+}
+
+function initSampleItems(channels: Channel[]): ContentItem[] {
+  const m = getMonday(new Date());
+  const samples = [
+    {title:'2026 금리 인하 영향 분석',ch:0,d:0,t:'18:00',st:'ready',o:'full'},
+    {title:'역대 최대 사기 사건 TOP5',ch:1,d:1,t:'21:00',st:'edit', o:'shorts'},
+    {title:'GPT-5 완전 분석',         ch:2,d:2,t:'18:00',st:'script',o:'shorts'},
+    {title:'조선 왕조 몰락의 비밀',   ch:3,d:3,t:'10:00',st:'voice',o:'longform'},
+    {title:'일론 머스크 재산 추적',   ch:4,d:4,t:'20:00',st:'plan',o:'full'},
+    {title:'서울 아파트 버블 경고',   ch:5,d:5,t:'12:00',st:'done',o:'shorts'},
+    {title:'미중 무역전쟁 2026 전망', ch:0,d:7,t:'18:00',st:'script',o:'full'},
+    {title:'AI 범죄 수사 기술 분석',  ch:1,d:8,t:'21:00',st:'plan',o:'longform'},
+  ];
+  return samples.map(s => ({
+    id: uid(),
+    title: s.title,
+    channel: s.ch,
+    date: fmt(addDays(m, s.d)),
+    time: s.t,
+    status: s.st,
+    osmu: s.o,
+    memo: '',
+  }));
+}
+
+interface AppState {
+  weekStart: Date;
+  items: ContentItem[];
+  visibleCh: Set<number>;
+  channels: Channel[];
+  view: ViewType;
+  claudeKey: string;
+  gcpClientId: string;
+  ytApiKey: string;
+  ytConnected: boolean;
+  ytVideos: YtVideo[];
+  
+  setView: (v: ViewType) => void;
+  setWeekStart: (d: Date) => void;
+  addItem: (item: ContentItem) => void;
+  updateItem: (id: string, patch: Partial<ContentItem>) => void;
+  deleteItem: (id: string) => void;
+  moveItem: (id: string, date: string, channel: number) => void;
+  toggleChannel: (id: number) => void;
+  setSettings: (key: string, gcp: string, yt: string) => void;
+  setYtConnected: (v: boolean) => void;
+  setYtVideos: (v: YtVideo[]) => void;
+  updateChannel: (id: number, name: string) => void;
+  persist: () => void;
+  load: () => void;
+}
+
+export const useStore = create<AppState>((set, get) => ({
+  weekStart: getMonday(new Date()),
+  items: [],
+  visibleCh: new Set([0,1,2,3,4,5]),
+  channels: CH_NICHES.map((n, i) => ({ id: i, name: n, hex: CH_COLORS[i] })),
+  view: 'cal',
+  claudeKey: '',
+  gcpClientId: '',
+  ytApiKey: '',
+  ytConnected: false,
+  ytVideos: [],
+
+  setView: (v) => set({ view: v }),
+  setWeekStart: (d) => set({ weekStart: d }),
+  
+  addItem: (item) => {
+    set(s => ({ items: [...s.items, item] }));
+    get().persist();
+  },
+  
+  updateItem: (id, patch) => {
+    set(s => ({ items: s.items.map(i => i.id === id ? { ...i, ...patch } : i) }));
+    get().persist();
+  },
+  
+  deleteItem: (id) => {
+    set(s => ({ items: s.items.filter(i => i.id !== id) }));
+    get().persist();
+  },
+  
+  moveItem: (id, date, channel) => {
+    set(s => ({ items: s.items.map(i => i.id === id ? { ...i, date, channel } : i) }));
+    get().persist();
+  },
+  
+  toggleChannel: (id) => {
+    set(s => {
+      const vis = new Set(s.visibleCh);
+      vis.has(id) ? vis.delete(id) : vis.add(id);
+      return { visibleCh: vis };
+    });
+  },
+  
+  setSettings: (key, gcp, yt) => {
+    set({ claudeKey: key, gcpClientId: gcp, ytApiKey: yt });
+    try {
+      localStorage.setItem('hblab_claude_key', key);
+      localStorage.setItem('hblab_gcp_client', gcp);
+      localStorage.setItem('hblab_yt_api_key', yt);
+    } catch(e) {}
+  },
+  
+  setYtConnected: (v) => set({ ytConnected: v }),
+  setYtVideos: (v) => set({ ytVideos: v }),
+  
+  updateChannel: (id, name) => {
+    set(s => ({
+      channels: s.channels.map(c => c.id === id ? { ...c, name } : c)
+    }));
+    get().persist();
+  },
+  
+  persist: () => {
+    try {
+      const s = get();
+      localStorage.setItem('hblab_cal_items', JSON.stringify(s.items));
+      localStorage.setItem('hblab_cal_channels', JSON.stringify(s.channels));
+    } catch(e) {}
+  },
+  
+  load: () => {
+    try {
+      const rawItems = localStorage.getItem('hblab_cal_items');
+      const rawCh = localStorage.getItem('hblab_cal_channels');
+      const claudeKey = localStorage.getItem('hblab_claude_key') || '';
+      const gcpClientId = localStorage.getItem('hblab_gcp_client') || '';
+      const ytApiKey = localStorage.getItem('hblab_yt_api_key') || '';
+      
+      let items: ContentItem[] = [];
+      let channels = get().channels;
+      
+      if (rawItems) items = JSON.parse(rawItems);
+      if (rawCh) channels = JSON.parse(rawCh);
+      
+      if (!items.length) {
+        items = initSampleItems(channels);
+        try { localStorage.setItem('hblab_cal_items', JSON.stringify(items)); } catch(e) {}
+      }
+      
+      set({ items, channels, claudeKey, gcpClientId, ytApiKey });
+    } catch(e) {}
+  },
+}));
+
+export { uid, fmt, getMonday, addDays };
