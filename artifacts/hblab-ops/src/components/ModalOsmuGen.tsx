@@ -1,20 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useStore } from '../store';
 import { toast } from './Toast';
-
-async function callClaude(claudeKey: string, system: string, user: string, maxTokens = 900): Promise<any> {
-  if (!claudeKey) throw new Error('NO CLAUDE API KEY — OPEN SETTINGS');
-  const body = { model: 'claude-sonnet-4-20250514', max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] };
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': claudeKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) { const e = await r.text(); throw new Error(r.status + ': ' + e.slice(0, 100)); }
-  const d = await r.json();
-  const txt = d.content.find((b: any) => b.type === 'text')?.text || '';
-  return JSON.parse(txt.replace(/```json|```/g, '').trim());
-}
+import { osmuGenerate } from '../claudeApi';
 
 export function ModalOsmuGen() {
   const { items, channels, claudeKey, updateItem } = useStore();
@@ -55,12 +42,7 @@ export function ModalOsmuGen() {
     addLog('CLAUDE GENERATING OSMU CHAINS...', 'info');
     try {
       const niche = channels[item.channel]?.name || '';
-      const data = await callClaude(
-        claudeKey,
-        'OSMU content strategist. JSON only.',
-        `Video:"${item.title}" Niche:${niche}\nJSON:{"threads_post":"150자 이모지포함","shorts_script":"15초 훅+CTA","ig_caption":"200자","alt_titles":["제목1","제목2","제목3"]}`,
-        900
-      );
+      const data = await osmuGenerate(item.title, niche);
       addLog('GENERATION COMPLETE', 'ok');
       setResults(data);
       if (selectedId) {

@@ -2,30 +2,7 @@ import { useState, useEffect } from 'react';
 import { useStore, uid } from '../store';
 import { toast } from './Toast';
 import { GeneratedMeta } from '../types';
-
-async function callClaude(claudeKey: string, system: string, user: string, maxTokens = 800): Promise<any> {
-  if (!claudeKey) throw new Error('NO CLAUDE API KEY — OPEN SETTINGS');
-  const body = {
-    model: 'claude-sonnet-4-20250514',
-    max_tokens: maxTokens,
-    system,
-    messages: [{ role: 'user', content: user }]
-  };
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': claudeKey,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true'
-    },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) { const e = await r.text(); throw new Error(r.status + ': ' + e.slice(0, 100)); }
-  const d = await r.json();
-  const txt = d.content.find((b: any) => b.type === 'text')?.text || '';
-  return JSON.parse(txt.replace(/```json|```/g, '').trim());
-}
+import { generateMeta as apiGenerateMeta } from '../claudeApi';
 
 export function ModalAdd() {
   const { channels, claudeKey, addItem, items } = useStore();
@@ -74,12 +51,7 @@ export function ModalAdd() {
     setMetaLoading(true);
     try {
       const niche = channels[channel]?.name || '';
-      const data = await callClaude(
-        claudeKey,
-        'YouTube 메타데이터 전문가. JSON만.',
-        `제목:"${title}"\n니치:${niche}\nJSON:{"description":"SEO 설명 300자","tags":["t1","t2","t3","t4","t5","t6","t7","t8"],"threads_post":"Threads 150자 이모지","shorts_hook":"쇼츠 훅 15초","ig_caption":"IG 캡션"}`,
-        700
-      );
+      const data = await apiGenerateMeta(title, niche);
       setGeneratedMeta(data);
       toast('META GENERATED');
     } catch (e: any) { toast('CLAUDE ERROR: ' + e.message?.slice(0, 50)); }

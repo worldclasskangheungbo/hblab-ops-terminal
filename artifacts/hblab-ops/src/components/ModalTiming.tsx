@@ -2,23 +2,9 @@ import { useState } from 'react';
 import { useStore } from '../store';
 import { DAYS, DAYS_KO, HOURS } from '../types';
 import { toast } from './Toast';
+import { timingAnalysis } from '../claudeApi';
 
 const NICHES = ['경제·금융','범죄·미스터리','역사·다큐','군사·전쟁','부동산','테크·AI','럭셔리·부자','유명인 전기','AI 음악','AI 자동화'];
-
-async function callClaude(claudeKey: string, system: string, user: string, maxTokens = 800, webSearch = false): Promise<any> {
-  if (!claudeKey) throw new Error('NO CLAUDE API KEY — OPEN SETTINGS');
-  const body: any = { model: 'claude-sonnet-4-20250514', max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] };
-  if (webSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search' }];
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-key': claudeKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) { const e = await r.text(); throw new Error(r.status + ': ' + e.slice(0, 100)); }
-  const d = await r.json();
-  const txt = d.content.find((b: any) => b.type === 'text')?.text || '';
-  return JSON.parse(txt.replace(/```json|```/g, '').trim());
-}
 
 export function ModalTiming() {
   const { claudeKey } = useStore();
@@ -35,13 +21,7 @@ export function ModalTiming() {
   async function analyze() {
     setLoading(true);
     try {
-      const data = await callClaude(
-        claudeKey,
-        'YouTube analytics expert. JSON only.',
-        `Korean YouTube niche: "${niche}"\nReturn optimal upload schedule as JSON:\n{"weekly_schedule":{"월":{"07:00":65,"12:00":72,"18:00":95,"21:00":88},"화":{"07:00":60,"12:00":70,"18:00":92,"21:00":85},...for all 7 days},"insight":"2-3 sentence Korean audience analysis","osmu_strategy":"Multi-platform timing strategy"}`,
-        1200,
-        true
-      );
+      const data = await timingAnalysis(niche);
       setTimingData(data);
       setInsight(data.insight || '// Analysis complete.');
       toast('TIMING ANALYSIS COMPLETE');
