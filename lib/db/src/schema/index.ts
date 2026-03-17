@@ -1,20 +1,41 @@
-// Export your models here. Add one export per file
-// export * from "./posts";
-//
-// Each model/table should ideally be split into different files.
-// Each model/table should define a Drizzle table, insert schema, and types:
-//
-//   import { pgTable, text, serial } from "drizzle-orm/pg-core";
-//   import { createInsertSchema } from "drizzle-zod";
-//   import { z } from "zod/v4";
-//
-//   export const postsTable = pgTable("posts", {
-//     id: serial("id").primaryKey(),
-//     title: text("title").notNull(),
-//   });
-//
-//   export const insertPostSchema = createInsertSchema(postsTable).omit({ id: true });
-//   export type InsertPost = z.infer<typeof insertPostSchema>;
-//   export type Post = typeof postsTable.$inferSelect;
+import { pgTable, text, serial, integer, boolean, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
 
-export {}
+export const channelsTable = pgTable("channels", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  hex: text("hex").notNull().default("#ff4060"),
+});
+
+export const insertChannelSchema = createInsertSchema(channelsTable).omit({ id: true });
+export type InsertChannel = z.infer<typeof insertChannelSchema>;
+export type Channel = typeof channelsTable.$inferSelect;
+
+export const itemsTable = pgTable("items", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  channel: integer("channel").notNull(),
+  date: text("date").notNull(),
+  time: text("time").notNull().default("18:00"),
+  status: text("status").notNull().default("plan"),
+  osmu: text("osmu").notNull().default("longform"),
+  memo: text("memo").notNull().default(""),
+  ytId: text("yt_id"),
+  ytUrl: text("yt_url"),
+  osmuGenerated: boolean("osmu_generated").notNull().default(false),
+  generatedMeta: jsonb("generated_meta"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertItemSchema = createInsertSchema(itemsTable).omit({ createdAt: true, updatedAt: true });
+export type InsertItem = z.infer<typeof insertItemSchema>;
+export type Item = typeof itemsTable.$inferSelect;
+
+export const settingsTable = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull().default(""),
+});
+
+export type Setting = typeof settingsTable.$inferSelect;

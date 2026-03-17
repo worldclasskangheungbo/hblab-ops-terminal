@@ -141,10 +141,11 @@ export function CalendarView() {
 }
 
 function ApiBanner() {
-  const { claudeKey, ytConnected } = useStore();
+  const { claudeKey, ytConnected, apiOnline } = useStore();
   const pills = [
     { label: 'CLAUDE API', ok: !!claudeKey },
     { label: 'YOUTUBE DATA', ok: ytConnected },
+    { label: 'DB SERVER', ok: apiOnline },
     { label: 'LOCAL STORAGE', ok: true },
   ];
   return (

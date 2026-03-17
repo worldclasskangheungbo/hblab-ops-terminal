@@ -3,6 +3,8 @@ import { CH_NICHES, CH_COLORS, ContentItem, Channel, YtVideo } from './types';
 
 export type ViewType = 'cal' | 'kanban' | 'yt' | 'osmu';
 
+const API_BASE = '/api';
+
 function uid(): string {
   return 'ev_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 }
@@ -26,7 +28,21 @@ function addDays(d: Date, n: number): Date {
   return r;
 }
 
-function initSampleItems(channels: Channel[]): ContentItem[] {
+async function apiFetch(path: string, opts?: RequestInit) {
+  try {
+    const r = await fetch(`${API_BASE}${path}`, {
+      ...opts,
+      headers: { 'Content-Type': 'application/json', ...(opts?.headers || {}) },
+    });
+    if (!r.ok) throw new Error(`API ${r.status}`);
+    return await r.json();
+  } catch (e) {
+    console.warn('[API]', path, e);
+    return null;
+  }
+}
+
+function initSampleItems(): ContentItem[] {
   const m = getMonday(new Date());
   const samples = [
     {title:'2026 금리 인하 영향 분석',ch:0,d:0,t:'18:00',st:'ready',o:'full'},
@@ -61,7 +77,8 @@ interface AppState {
   ytApiKey: string;
   ytConnected: boolean;
   ytVideos: YtVideo[];
-  
+  apiOnline: boolean;
+
   setView: (v: ViewType) => void;
   setWeekStart: (d: Date) => void;
   addItem: (item: ContentItem) => void;
@@ -88,30 +105,35 @@ export const useStore = create<AppState>((set, get) => ({
   ytApiKey: '',
   ytConnected: false,
   ytVideos: [],
+  apiOnline: false,
 
   setView: (v) => set({ view: v }),
   setWeekStart: (d) => set({ weekStart: d }),
-  
+
   addItem: (item) => {
     set(s => ({ items: [...s.items, item] }));
     get().persist();
+    apiFetch('/items', { method: 'POST', body: JSON.stringify(item) });
   },
-  
+
   updateItem: (id, patch) => {
     set(s => ({ items: s.items.map(i => i.id === id ? { ...i, ...patch } : i) }));
     get().persist();
+    apiFetch(`/items/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
   },
-  
+
   deleteItem: (id) => {
     set(s => ({ items: s.items.filter(i => i.id !== id) }));
     get().persist();
+    apiFetch(`/items/${id}`, { method: 'DELETE' });
   },
-  
+
   moveItem: (id, date, channel) => {
     set(s => ({ items: s.items.map(i => i.id === id ? { ...i, date, channel } : i) }));
     get().persist();
+    apiFetch(`/items/${id}`, { method: 'PATCH', body: JSON.stringify({ date, channel }) });
   },
-  
+
   toggleChannel: (id) => {
     set(s => {
       const vis = new Set(s.visibleCh);
@@ -119,7 +141,7 @@ export const useStore = create<AppState>((set, get) => ({
       return { visibleCh: vis };
     });
   },
-  
+
   setSettings: (key, gcp, yt) => {
     set({ claudeKey: key, gcpClientId: gcp, ytApiKey: yt });
     try {
@@ -127,18 +149,23 @@ export const useStore = create<AppState>((set, get) => ({
       localStorage.setItem('hblab_gcp_client', gcp);
       localStorage.setItem('hblab_yt_api_key', yt);
     } catch(e) {}
+    apiFetch('/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ claude_key: key, gcp_client: gcp, yt_api_key: yt }),
+    });
   },
-  
+
   setYtConnected: (v) => set({ ytConnected: v }),
   setYtVideos: (v) => set({ ytVideos: v }),
-  
+
   updateChannel: (id, name) => {
     set(s => ({
       channels: s.channels.map(c => c.id === id ? { ...c, name } : c)
     }));
     get().persist();
+    apiFetch(`/channels/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) });
   },
-  
+
   persist: () => {
     try {
       const s = get();
@@ -146,28 +173,66 @@ export const useStore = create<AppState>((set, get) => ({
       localStorage.setItem('hblab_cal_channels', JSON.stringify(s.channels));
     } catch(e) {}
   },
-  
-  load: () => {
+
+  load: async () => {
+    let claudeKey = '';
+    let gcpClientId = '';
+    let ytApiKey = '';
+
     try {
-      const rawItems = localStorage.getItem('hblab_cal_items');
-      const rawCh = localStorage.getItem('hblab_cal_channels');
-      const claudeKey = localStorage.getItem('hblab_claude_key') || '';
-      const gcpClientId = localStorage.getItem('hblab_gcp_client') || '';
-      const ytApiKey = localStorage.getItem('hblab_yt_api_key') || '';
-      
-      let items: ContentItem[] = [];
-      let channels = get().channels;
-      
-      if (rawItems) items = JSON.parse(rawItems);
-      if (rawCh) channels = JSON.parse(rawCh);
-      
-      if (!items.length) {
-        items = initSampleItems(channels);
-        try { localStorage.setItem('hblab_cal_items', JSON.stringify(items)); } catch(e) {}
-      }
-      
-      set({ items, channels, claudeKey, gcpClientId, ytApiKey });
+      claudeKey = localStorage.getItem('hblab_claude_key') || '';
+      gcpClientId = localStorage.getItem('hblab_gcp_client') || '';
+      ytApiKey = localStorage.getItem('hblab_yt_api_key') || '';
     } catch(e) {}
+
+    let items: ContentItem[] = [];
+    let channels = get().channels;
+    let apiOnline = false;
+
+    const health = await apiFetch('/healthz');
+    if (health?.status === 'ok') {
+      apiOnline = true;
+
+      const dbSettings = await apiFetch('/settings');
+      if (dbSettings) {
+        if (dbSettings.claude_key && !claudeKey) claudeKey = dbSettings.claude_key;
+        if (dbSettings.gcp_client && !gcpClientId) gcpClientId = dbSettings.gcp_client;
+        if (dbSettings.yt_api_key && !ytApiKey) ytApiKey = dbSettings.yt_api_key;
+      }
+
+      const dbItems = await apiFetch('/items');
+      if (dbItems && Array.isArray(dbItems) && dbItems.length > 0) {
+        items = dbItems;
+      }
+
+      const dbChannels = await apiFetch('/channels');
+      if (dbChannels && Array.isArray(dbChannels) && dbChannels.length > 0) {
+        channels = dbChannels;
+      }
+    }
+
+    if (!items.length) {
+      try {
+        const rawItems = localStorage.getItem('hblab_cal_items');
+        if (rawItems) items = JSON.parse(rawItems);
+      } catch(e) {}
+    }
+
+    if (!items.length) {
+      try {
+        const rawCh = localStorage.getItem('hblab_cal_channels');
+        if (rawCh) channels = JSON.parse(rawCh);
+      } catch(e) {}
+      items = initSampleItems();
+    }
+
+    set({ items, channels, apiOnline, claudeKey, gcpClientId, ytApiKey });
+    get().persist();
+
+    if (apiOnline) {
+      apiFetch('/items/sync', { method: 'POST', body: JSON.stringify({ items }) });
+      apiFetch('/channels/sync', { method: 'POST', body: JSON.stringify({ channels }) });
+    }
   },
 }));
 
