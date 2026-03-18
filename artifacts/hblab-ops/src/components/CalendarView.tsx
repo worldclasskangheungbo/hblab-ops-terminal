@@ -1,42 +1,55 @@
 import { useStore, addDays, fmt } from '../store';
-import { STATUS, OSMU_CHAINS, DAYS } from '../types';
+import { STATUS, OSMU_CHAINS, DAYS, type ChecklistItem } from '../types';
 import { isToday } from '../utils';
 import { toast } from './Toast';
 
+function getProgress(checklist?: ChecklistItem[], status?: string): number {
+  if (checklist && checklist.length > 0) {
+    return Math.round((checklist.filter(c => c.done).length / checklist.length) * 100);
+  }
+  const sp: Record<string, number> = { plan: 10, script: 30, voice: 50, edit: 70, ready: 90, done: 100 };
+  return sp[status || 'plan'] || 0;
+}
+
 export function CalendarView() {
-  const { weekStart, channels, visibleCh, items, moveItem } = useStore();
+  const { weekStart, channels, visibleCh, items, moveItem, searchQuery, searchStatus, searchChannel } = useStore();
 
   const dates = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const visibleItems = items.filter(it => dates.some(d => fmt(d) === it.date));
-  const done = visibleItems.filter(it => it.status === 'done').length;
-  const ready = visibleItems.filter(it => it.status === 'ready').length;
-  const inProd = visibleItems.length - done - ready;
 
-  function openDetail(id: string) {
-    useStore.getState().updateItem(id, {}); // trigger re-render to get latest
-    const item = useStore.getState().items.find(i => i.id === id);
-    if (!item) return;
-    window._detailId = id;
-    document.getElementById('modal-detail')?.classList.add('on');
-    renderDetail(id);
+  const allVisibleItems = items.filter(it => dates.some(d => fmt(d) === it.date));
+
+  let filteredItems = allVisibleItems;
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    filteredItems = filteredItems.filter(i => i.title.toLowerCase().includes(q) || i.memo?.toLowerCase().includes(q));
+  }
+  if (searchStatus) {
+    filteredItems = filteredItems.filter(i => i.status === searchStatus);
+  }
+  if (searchChannel !== null) {
+    filteredItems = filteredItems.filter(i => i.channel === searchChannel);
   }
 
-  function renderDetail(id: string) {
-    const event = new CustomEvent('open-detail', { detail: { id } });
-    window.dispatchEvent(event);
+  const done = allVisibleItems.filter(it => it.status === 'done').length;
+  const ready = allVisibleItems.filter(it => it.status === 'ready').length;
+  const inProd = allVisibleItems.length - done - ready;
+
+  function openDetail(id: string) {
+    window.dispatchEvent(new CustomEvent('open-detail', { detail: { id } }));
   }
 
   function handleDragStart(e: React.DragEvent, itemId: string) {
     e.dataTransfer.setData('itemId', itemId);
+    e.dataTransfer.effectAllowed = 'move';
+    const target = e.currentTarget as HTMLElement;
+    target.classList.add('dragging');
+    setTimeout(() => target.style.opacity = '0.4', 0);
   }
 
-  function handleDragOver(e: React.DragEvent, cell: HTMLElement) {
-    e.preventDefault();
-    cell.classList.add('drag-over');
-  }
-
-  function handleDragLeave(e: React.DragEvent, cell: HTMLElement) {
-    cell.classList.remove('drag-over');
+  function handleDragEnd(e: React.DragEvent) {
+    const target = e.currentTarget as HTMLElement;
+    target.classList.remove('dragging');
+    target.style.opacity = '1';
   }
 
   function handleDrop(e: React.DragEvent, date: Date, chId: number) {
@@ -45,7 +58,7 @@ export function CalendarView() {
     const id = e.dataTransfer.getData('itemId');
     if (id) {
       moveItem(id, fmt(date), chId);
-      toast('OP MOVED');
+      toast('OP MOVED → ' + fmt(date));
     }
   }
 
@@ -59,13 +72,10 @@ export function CalendarView() {
 
   return (
     <div className="view on" id="view-cal" style={{ display: 'flex' }}>
-      {/* API Banner */}
       <ApiBanner />
-      
-      {/* Stat Strip */}
       <div className="stat-strip">
         {[
-          { label: 'TOTAL OPS', val: visibleItems.length, sub: 'THIS WEEK' },
+          { label: 'TOTAL OPS', val: allVisibleItems.length, sub: 'THIS WEEK' },
           { label: 'PUBLISHED', val: done, sub: 'LIVE' },
           { label: 'READY', val: ready, sub: 'QUEUED' },
           { label: 'IN PROD', val: inProd, sub: 'ACTIVE' },
@@ -79,7 +89,6 @@ export function CalendarView() {
       </div>
 
       <div className="cal-scroll">
-        {/* Calendar Head */}
         <div className="cal-head" style={{ gridTemplateColumns: 'repeat(7,1fr)' }}>
           {dates.map((d, i) => (
             <div key={i} className={`cal-dh ${isToday(d) ? 'today' : ''}`}>
@@ -89,22 +98,22 @@ export function CalendarView() {
           ))}
         </div>
 
-        {/* Calendar Body */}
         {channels.filter(ch => visibleCh.has(ch.id)).map(ch => (
           <div key={ch.id} className="cal-row" style={{ gridTemplateColumns: 'repeat(7,1fr)' }}>
             {dates.map((d, di) => {
-              const dayItems = items.filter(it => it.date === fmt(d) && it.channel === ch.id);
+              const dayItems = filteredItems.filter(it => it.date === fmt(d) && it.channel === ch.id);
               return (
                 <div
                   key={di}
                   className={`cal-cell ${isToday(d) ? 'today' : ''}`}
-                  onDragOver={e => { e.preventDefault(); (e.currentTarget as HTMLElement).classList.add('drag-over'); }}
+                  onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; (e.currentTarget as HTMLElement).classList.add('drag-over'); }}
                   onDragLeave={e => (e.currentTarget as HTMLElement).classList.remove('drag-over')}
                   onDrop={e => handleDrop(e, d, ch.id)}
                 >
                   <div className="ch-lbl" style={{ color: ch.hex }}>{ch.name}</div>
                   {dayItems.map(it => {
                     const sm = STATUS[it.status] || STATUS.plan;
+                    const progress = getProgress(it.checklist, it.status);
                     return (
                       <div
                         key={it.id}
@@ -112,6 +121,7 @@ export function CalendarView() {
                         style={{ borderLeftColor: ch.hex, color: ch.hex }}
                         draggable
                         onDragStart={e => handleDragStart(e, it.id)}
+                        onDragEnd={handleDragEnd}
                         onClick={() => openDetail(it.id)}
                       >
                         <span style={{ position: 'absolute', inset: 0, background: ch.hex, opacity: .1, pointerEvents: 'none' }}></span>
@@ -120,6 +130,13 @@ export function CalendarView() {
                           {it.title}
                         </div>
                         <div className="ev-meta">{it.time} · {sm.short}{it.ytId ? ' · YT↗' : ''}</div>
+                        <div className="ev-progress">
+                          <div className="ev-progress-bar" style={{
+                            width: `${progress}%`,
+                            background: progress === 100 ? 'var(--acid)' : ch.hex,
+                            boxShadow: progress === 100 ? '0 0 6px var(--acid)' : `0 0 4px ${ch.hex}44`,
+                          }}></div>
+                        </div>
                         {it.osmu !== 'longform' && (
                           <div className="ev-badge">{OSMU_CHAINS[it.osmu || 'longform'].length}CH{it.osmuGenerated ? ' ✓' : ''}</div>
                         )}

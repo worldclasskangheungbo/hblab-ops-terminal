@@ -33,6 +33,21 @@ export interface Channel {
   hex: string;
 }
 
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export const DEFAULT_CHECKLIST: ChecklistItem[] = [
+  { id: 'ck1', text: '리서치 완료', done: false },
+  { id: 'ck2', text: '스크립트 작성', done: false },
+  { id: 'ck3', text: '녹음/촬영', done: false },
+  { id: 'ck4', text: '편집 완료', done: false },
+  { id: 'ck5', text: '썸네일 제작', done: false },
+  { id: 'ck6', text: '최종 검수', done: false },
+];
+
 export interface ContentItem {
   id: string;
   title: string;
@@ -48,6 +63,7 @@ export interface ContentItem {
   generatedMeta?: GeneratedMeta | null;
   generatedScript?: string | null;
   thumbnailUrl?: string | null;
+  checklist?: ChecklistItem[];
 }
 
 export interface GeneratedMeta {

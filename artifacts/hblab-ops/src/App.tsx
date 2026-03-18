@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useStore } from './store';
 import { TopBar } from './components/TopBar';
 import { ViewNav } from './components/ViewNav';
+import { DashboardView } from './components/DashboardView';
 import { CalendarView } from './components/CalendarView';
 import { KanbanView } from './components/KanbanView';
 import { YtView } from './components/YtView';
@@ -21,7 +22,6 @@ function App() {
   useEffect(() => {
     load();
 
-    // Check for incoming from research module
     try {
       const raw = sessionStorage.getItem('hblab_script_queue');
       if (raw) {
@@ -65,6 +65,9 @@ function App() {
       <TopBar />
       <ViewNav />
       <div style={{ position: 'relative', overflow: 'hidden' }}>
+        <div style={{ display: view === 'dash' ? 'flex' : 'none', height: '100%', flexDirection: 'column', overflow: 'hidden' }}>
+          <DashboardView />
+        </div>
         <div style={{ display: view === 'cal' ? 'flex' : 'none', height: '100%', flexDirection: 'column', overflow: 'hidden' }}>
           <CalendarView />
         </div>

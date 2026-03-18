@@ -27,6 +27,7 @@ export const itemsTable = pgTable("items", {
   generatedMeta: jsonb("generated_meta"),
   generatedScript: text("generated_script"),
   thumbnailUrl: text("thumbnail_url"),
+  checklist: jsonb("checklist"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

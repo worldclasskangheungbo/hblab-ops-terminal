@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { CH_NICHES, CH_COLORS, ContentItem, Channel, YtVideo } from './types';
 import { checkClaudeStatus } from './claudeApi';
 
-export type ViewType = 'cal' | 'kanban' | 'yt' | 'osmu';
+export type ViewType = 'cal' | 'kanban' | 'yt' | 'osmu' | 'dash';
 
 const API_BASE = '/api';
 
@@ -81,6 +81,9 @@ interface AppState {
   apiOnline: boolean;
   claudeConnected: boolean;
   claudeProvider: string;
+  searchQuery: string;
+  searchStatus: string;
+  searchChannel: number | null;
 
   setView: (v: ViewType) => void;
   setWeekStart: (d: Date) => void;
@@ -93,6 +96,8 @@ interface AppState {
   setYtConnected: (v: boolean) => void;
   setYtVideos: (v: YtVideo[]) => void;
   updateChannel: (id: number, name: string) => void;
+  setSearch: (query: string, status: string, channel: number | null) => void;
+  getFilteredItems: () => ContentItem[];
   persist: () => void;
   load: () => void;
 }
@@ -111,6 +116,9 @@ export const useStore = create<AppState>((set, get) => ({
   apiOnline: false,
   claudeConnected: false,
   claudeProvider: 'none',
+  searchQuery: '',
+  searchStatus: '',
+  searchChannel: null,
 
   setView: (v) => set({ view: v }),
   setWeekStart: (d) => set({ weekStart: d }),
@@ -162,6 +170,24 @@ export const useStore = create<AppState>((set, get) => ({
 
   setYtConnected: (v) => set({ ytConnected: v }),
   setYtVideos: (v) => set({ ytVideos: v }),
+
+  setSearch: (query, status, channel) => set({ searchQuery: query, searchStatus: status, searchChannel: channel }),
+
+  getFilteredItems: () => {
+    const s = get();
+    let filtered = s.items;
+    if (s.searchQuery) {
+      const q = s.searchQuery.toLowerCase();
+      filtered = filtered.filter(i => i.title.toLowerCase().includes(q) || i.memo?.toLowerCase().includes(q));
+    }
+    if (s.searchStatus) {
+      filtered = filtered.filter(i => i.status === s.searchStatus);
+    }
+    if (s.searchChannel !== null) {
+      filtered = filtered.filter(i => i.channel === s.searchChannel);
+    }
+    return filtered;
+  },
 
   updateChannel: (id, name) => {
     set(s => ({

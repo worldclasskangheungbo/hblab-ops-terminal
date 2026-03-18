@@ -40,7 +40,7 @@ artifacts-monorepo/
 ## Database Schema (lib/db/src/schema/index.ts)
 
 - **channels** — id (serial PK), name, hex (color)
-- **items** — id (text PK), title, channel, date, time, status, osmu, memo, yt_id, yt_url, osmu_generated, generated_meta (jsonb), generated_script (text), thumbnail_url (text), created_at, updated_at
+- **items** — id (text PK), title, channel, date, time, status, osmu, memo, yt_id, yt_url, osmu_generated, generated_meta (jsonb), generated_script (text), thumbnail_url (text), checklist (jsonb), created_at, updated_at
 - **settings** — key (text PK), value
 
 ## API Endpoints (artifacts/api-server)
@@ -76,15 +76,16 @@ artifacts-monorepo/
 - **External APIs**: Claude (Anthropic) and YouTube (Google) called directly from browser
 
 ### Views
-- **Calendar** — Weekly drag-and-drop grid, 6 channels × 7 days
-- **Kanban** — 6 status columns (plan → script → voice → edit → ready → done)
+- **Dashboard** — Channel performance analytics, production pipeline visualization, OSMU distribution, upcoming/published lists
+- **Calendar** — Weekly drag-and-drop grid, 6 channels × 7 days, progress bars on cards, drag highlight effects
+- **Kanban** — 6 status columns (plan → script → voice → edit → ready → done), progress bars + percentages
 - **YT Videos** — YouTube channel sync, video metadata, scheduling
 - **OSMU Ops** — Multi-platform content chain tracking and generation
 
 ### Modals
 - ModalSettings — API keys (Claude, GCP, YouTube)
 - ModalAdd — Create content item (with Claude meta generation)
-- ModalDetail — 3-tab view (INFO / SCRIPT / THUMBNAIL): status management, AI script generation, AI thumbnail generation
+- ModalDetail — 3-tab view (INFO / SCRIPT / THUMBNAIL): status management, AI script generation, AI thumbnail generation, interactive checklist with progress bars
 - ModalYtSchedule — YouTube video scheduling
 - ModalTiming — Claude-powered upload timing analyzer
 - ModalOsmuGen — OSMU chain content generator
@@ -95,6 +96,8 @@ artifacts-monorepo/
 - Dark terminal aesthetic: neon glows, scanlines, ambient edge effects
 - Modal open/close: DOM classList.add/remove('on')
 - Inter-component events: CustomEvent dispatch (e.g. 'open-detail', 'open-osmu-gen')
+- Search: Real-time search bar with status/channel filtering, search dropdown with results
+- Checklist: Per-item production checklist (default 6 tasks), custom task addition, progress tracking
 
 ## TypeScript & Composite Projects
 

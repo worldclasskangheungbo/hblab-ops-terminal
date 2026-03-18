@@ -1,5 +1,6 @@
-import { useStore, ViewType, addDays, fmt, getMonday } from '../store';
+import { useStore, ViewType, addDays, getMonday } from '../store';
 import { fmtLabel } from '../utils';
+import { SearchBar } from './SearchBar';
 
 export function ViewNav() {
   const { view, setView, weekStart, setWeekStart, channels, visibleCh, toggleChannel } = useStore();
@@ -11,6 +12,7 @@ export function ViewNav() {
   const label = fmtLabel(dates[0]).toUpperCase() + ' – ' + fmtLabel(dates[6]).toUpperCase();
 
   const views: { key: ViewType; label: string }[] = [
+    { key: 'dash', label: 'DASHBOARD' },
     { key: 'cal', label: 'CALENDAR' },
     { key: 'kanban', label: 'KANBAN' },
     { key: 'yt', label: 'YT VIDEOS' },
@@ -32,6 +34,7 @@ export function ViewNav() {
         </div>
       ))}
       <div className="vsep">|</div>
+      <SearchBar />
       <div className="ch-zone">
         {channels.map(ch => (
           <div

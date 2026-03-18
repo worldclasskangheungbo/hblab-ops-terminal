@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useStore } from '../store';
-import { STATUS, OSMU_CHAINS } from '../types';
+import { STATUS, OSMU_CHAINS, DEFAULT_CHECKLIST, type ChecklistItem } from '../types';
 import { toast } from './Toast';
 import { generateScript, generateThumbnailPrompt } from '../claudeApi';
 
@@ -14,6 +14,8 @@ export function ModalDetail() {
   const [thumbPromptData, setThumbPromptData] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<'info' | 'script' | 'thumb'>('info');
   const [duration, setDuration] = useState('10-15분');
+  const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
+  const [newCheckItem, setNewCheckItem] = useState('');
 
   const item = selectedId ? items.find(i => i.id === selectedId) : null;
   const ch = item ? (channels[item.channel] || channels[0]) : null;
@@ -27,11 +29,13 @@ export function ModalDetail() {
       setScriptData(null);
       setThumbUrl(null);
       setThumbPromptData(null);
+      setNewCheckItem('');
       const it = useStore.getState().items.find(i => i.id === id);
       if (it?.generatedScript) {
         try { setScriptData(JSON.parse(it.generatedScript)); } catch {}
       }
       if (it?.thumbnailUrl) setThumbUrl(it.thumbnailUrl);
+      setChecklist(it?.checklist || [...DEFAULT_CHECKLIST]);
       document.getElementById('modal-detail')?.classList.add('on');
     }
     window.addEventListener('open-detail', handler);
@@ -56,6 +60,42 @@ export function ModalDetail() {
     toast('OP DELETED');
   }
 
+  function toggleCheck(ckId: string) {
+    const updated = checklist.map(c => c.id === ckId ? { ...c, done: !c.done } : c);
+    setChecklist(updated);
+    if (selectedId) updateItem(selectedId, { checklist: updated });
+  }
+
+  function addCheckItem() {
+    if (!newCheckItem.trim()) return;
+    const newItem: ChecklistItem = {
+      id: 'ck_' + Date.now().toString(36),
+      text: newCheckItem.trim(),
+      done: false,
+    };
+    const updated = [...checklist, newItem];
+    setChecklist(updated);
+    setNewCheckItem('');
+    if (selectedId) updateItem(selectedId, { checklist: updated });
+  }
+
+  function removeCheckItem(ckId: string) {
+    const updated = checklist.filter(c => c.id !== ckId);
+    setChecklist(updated);
+    if (selectedId) updateItem(selectedId, { checklist: updated });
+  }
+
+  function initDefaultChecklist() {
+    const updated = [...DEFAULT_CHECKLIST];
+    setChecklist(updated);
+    if (selectedId) updateItem(selectedId, { checklist: updated });
+    toast('CHECKLIST INITIALIZED');
+  }
+
+  const checkProgress = checklist.length > 0
+    ? Math.round((checklist.filter(c => c.done).length / checklist.length) * 100)
+    : 0;
+
   function openYtSchedule() {
     if (!item) return;
     const titleEl = document.getElementById('sch-title') as HTMLInputElement;
@@ -74,8 +114,7 @@ export function ModalDetail() {
 
   function openOsmuGen() {
     if (!selectedId) return;
-    const event = new CustomEvent('open-osmu-gen', { detail: { id: selectedId } });
-    window.dispatchEvent(event);
+    window.dispatchEvent(new CustomEvent('open-osmu-gen', { detail: { id: selectedId } }));
   }
 
   function copyText(txt: string) {
@@ -104,15 +143,11 @@ export function ModalDetail() {
       const niche = channels[item.channel]?.name || '';
       const promptData = await generateThumbnailPrompt(item.title, niche);
       setThumbPromptData(promptData);
-      toast('THUMBNAIL PROMPT READY — GENERATING IMAGE...');
-
+      toast('THUMBNAIL PROMPT READY...');
       const r = await fetch('/api/thumbnail/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          itemId: item.id,
-          prompt: promptData.prompt,
-        }),
+        body: JSON.stringify({ itemId: item.id, prompt: promptData.prompt }),
       });
       if (!r.ok) throw new Error('Thumbnail generation failed');
       const result = await r.json();
@@ -164,11 +199,13 @@ export function ModalDetail() {
                   <a href={`https://youtu.be/${item.ytId}`} target="_blank" rel="noreferrer" style={{ fontSize: 8, padding: '3px 10px', borderRadius: 1, background: 'rgba(255,56,96,.1)', color: 'var(--hot)', border: '1px solid rgba(255,56,96,.3)', letterSpacing: 2, textDecoration: 'none' }}>YT ↗</a>
                 )}
               </div>
+
               {item.memo && (
                 <div style={{ background: 'var(--plate)', border: '1px solid var(--wire)', padding: 9, fontSize: 9, color: 'var(--muted)', marginBottom: 12, borderRadius: 1, letterSpacing: '.3px', borderLeft: '2px solid var(--wire2)' }}>
                   <span style={{ color: 'var(--wire2)' }}>// </span>{item.memo}
                 </div>
               )}
+
               <div style={{ background: 'var(--plate)', border: '1px solid var(--wire)', padding: 10, marginBottom: 12, borderRadius: 1 }}>
                 <div style={{ fontSize: 8, letterSpacing: 2, color: 'var(--muted)', marginBottom: 8 }}>// OSMU CHAIN ({OSMU_CHAINS[item.osmu || 'longform'].length} STAGES)</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
@@ -178,6 +215,50 @@ export function ModalDetail() {
                       <span style={{ fontSize: 8, padding: '3px 10px', borderRadius: 1, background: 'var(--panel)', border: '1px solid var(--wire2)', color: 'var(--text)', letterSpacing: 1 }}>{c}</span>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              <div className="checklist-section" style={{ marginBottom: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <div style={{ fontSize: 8, letterSpacing: 2, color: 'var(--muted)' }}>// CHECKLIST ({checklist.filter(c => c.done).length}/{checklist.length})</div>
+                  <div style={{ fontSize: 9, color: checkProgress === 100 ? 'var(--acid)' : 'var(--ice)', fontFamily: 'var(--mono)', letterSpacing: 1 }}>{checkProgress}%</div>
+                </div>
+                <div className="progress-bar-wrap" style={{ marginBottom: 10 }}>
+                  <div className="progress-bar" style={{
+                    width: `${checkProgress}%`,
+                    background: checkProgress === 100
+                      ? 'linear-gradient(90deg, var(--acid), #00ff88)'
+                      : 'linear-gradient(90deg, var(--ice), #00d4ff)',
+                    boxShadow: checkProgress === 100 ? '0 0 12px var(--acid)' : '0 0 8px var(--ice)',
+                  }}></div>
+                </div>
+
+                {checklist.length === 0 ? (
+                  <button className="btn-sec" style={{ width: '100%', marginBottom: 6 }} onClick={initDefaultChecklist}>INIT DEFAULT CHECKLIST</button>
+                ) : (
+                  <div className="ck-list">
+                    {checklist.map(ck => (
+                      <div key={ck.id} className={`ck-item ${ck.done ? 'done' : ''}`}>
+                        <button className="ck-toggle" onClick={() => toggleCheck(ck.id)}>
+                          {ck.done ? '✓' : '○'}
+                        </button>
+                        <span className="ck-text">{ck.text}</span>
+                        <button className="ck-remove" onClick={() => removeCheckItem(ck.id)}>✕</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                  <input
+                    type="text"
+                    value={newCheckItem}
+                    onChange={e => setNewCheckItem(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && addCheckItem()}
+                    placeholder="+ ADD TASK..."
+                    style={{ flex: 1, fontSize: 9, padding: '5px 8px' }}
+                  />
+                  <button className="btn-inline" style={{ padding: '5px 10px', fontSize: 8 }} onClick={addCheckItem}>ADD</button>
                 </div>
               </div>
 
@@ -219,12 +300,7 @@ export function ModalDetail() {
                     <option value="20-30분">20-30분 (딥다이브)</option>
                   </select>
                 </div>
-                <button
-                  className="btn-inline"
-                  onClick={handleGenerateScript}
-                  disabled={scriptLoading}
-                  style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}
-                >
+                <button className="btn-inline" onClick={handleGenerateScript} disabled={scriptLoading} style={{ padding: '8px 14px', whiteSpace: 'nowrap' }}>
                   {scriptLoading && <span className="sp"></span>} {scriptData ? 'REGENERATE' : 'GENERATE SCRIPT'}
                 </button>
               </div>
@@ -233,7 +309,6 @@ export function ModalDetail() {
                 <div className="script-output">
                   <ScriptSection label="HOOK (오프닝 5초)" content={scriptData.hook} onCopy={copyText} accent="var(--hot)" />
                   <ScriptSection label="INTRO" content={scriptData.intro} onCopy={copyText} accent="var(--ice)" />
-
                   {scriptData.sections?.map((sec: any, i: number) => (
                     <div key={i} style={{ marginBottom: 12 }}>
                       <div style={{ fontSize: 8, letterSpacing: 2, color: 'var(--ch2)', marginBottom: 5 }}>// SECTION {i + 1}: {sec.title}</div>
@@ -243,30 +318,25 @@ export function ModalDetail() {
                       </div>
                       {sec.visual_note && (
                         <div style={{ fontSize: 8, color: 'var(--muted)', padding: '4px 8px', background: 'var(--plate)', border: '1px solid var(--wire)', borderRadius: 1, letterSpacing: '.3px' }}>
-                          🎬 {sec.visual_note}
+                          visual: {sec.visual_note}
                         </div>
                       )}
                     </div>
                   ))}
-
                   <ScriptSection label="CLIMAX" content={scriptData.climax} onCopy={copyText} accent="var(--ch3)" />
                   <ScriptSection label="OUTRO + CTA" content={scriptData.outro} onCopy={copyText} accent="var(--ch4)" />
-
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                     {scriptData.estimated_duration && <InfoBadge label="LENGTH" value={scriptData.estimated_duration} />}
                     {scriptData.tone && <InfoBadge label="TONE" value={scriptData.tone} />}
                     {scriptData.target_audience && <InfoBadge label="TARGET" value={scriptData.target_audience} />}
                   </div>
-
-                  <button
-                    className="btn-sec"
-                    style={{ margin: '14px 0 0', width: '100%', fontSize: 8, letterSpacing: '1.5px' }}
+                  <button className="btn-sec" style={{ margin: '14px 0 0', width: '100%', fontSize: 8, letterSpacing: '1.5px' }}
                     onClick={() => {
                       const full = [
                         `[HOOK]\n${scriptData.hook}`,
                         `\n[INTRO]\n${scriptData.intro}`,
                         ...(scriptData.sections?.map((s: any, i: number) =>
-                          `\n[${i + 1}. ${s.title}]\n${s.content}${s.visual_note ? `\n(영상: ${s.visual_note})` : ''}`
+                          `\n[${i + 1}. ${s.title}]\n${s.content}${s.visual_note ? `\n(visual: ${s.visual_note})` : ''}`
                         ) || []),
                         `\n[CLIMAX]\n${scriptData.climax}`,
                         `\n[OUTRO]\n${scriptData.outro}`,
@@ -285,21 +355,14 @@ export function ModalDetail() {
 
           {activeTab === 'thumb' && (
             <div>
-              <button
-                className="btn-inline"
-                onClick={handleGenerateThumbnail}
-                disabled={thumbLoading}
-                style={{ padding: '8px 14px', marginBottom: 14, width: '100%' }}
-              >
+              <button className="btn-inline" onClick={handleGenerateThumbnail} disabled={thumbLoading} style={{ padding: '8px 14px', marginBottom: 14, width: '100%' }}>
                 {thumbLoading && <span className="sp"></span>} {thumbUrl ? 'REGENERATE THUMBNAIL' : 'GENERATE AI THUMBNAIL'}
               </button>
-
               {thumbUrl && (
                 <div style={{ borderRadius: 1, overflow: 'hidden', border: '1px solid var(--wire)', marginBottom: 12 }}>
                   <img src={thumbUrl} alt="Generated Thumbnail" style={{ width: '100%', display: 'block' }} />
                 </div>
               )}
-
               {thumbPromptData && (
                 <div style={{ marginTop: 8 }}>
                   {thumbPromptData.style_description && (
@@ -314,7 +377,6 @@ export function ModalDetail() {
                   )}
                 </div>
               )}
-
               {!thumbUrl && !thumbLoading && (
                 <div style={{ textAlign: 'center', padding: '30px 0', color: 'var(--muted)', fontSize: 9, letterSpacing: 1 }}>
                   // AI WILL GENERATE A CLICK-WORTHY THUMBNAIL
