@@ -25,6 +25,8 @@ export const itemsTable = pgTable("items", {
   ytUrl: text("yt_url"),
   osmuGenerated: boolean("osmu_generated").notNull().default(false),
   generatedMeta: jsonb("generated_meta"),
+  generatedScript: text("generated_script"),
+  thumbnailUrl: text("thumbnail_url"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

@@ -40,7 +40,7 @@ artifacts-monorepo/
 ## Database Schema (lib/db/src/schema/index.ts)
 
 - **channels** — id (serial PK), name, hex (color)
-- **items** — id (text PK), title, channel, date, time, status, osmu, memo, yt_id, yt_url, osmu_generated, generated_meta (jsonb), created_at, updated_at
+- **items** — id (text PK), title, channel, date, time, status, osmu, memo, yt_id, yt_url, osmu_generated, generated_meta (jsonb), generated_script (text), thumbnail_url (text), created_at, updated_at
 - **settings** — key (text PK), value
 
 ## API Endpoints (artifacts/api-server)
@@ -56,6 +56,14 @@ artifacts-monorepo/
 - `PATCH /api/channels/:id` — Update channel
 - `GET /api/settings` — Get all settings as key-value map
 - `PUT /api/settings` — Update settings (key-value pairs in body)
+- `GET /api/claude/status` — Claude AI connection status
+- `POST /api/claude/generate-meta` — Generate content metadata via Claude
+- `POST /api/claude/timing-analysis` — Upload timing analysis via Claude
+- `POST /api/claude/osmu-generate` — OSMU chain content generation via Claude
+- `POST /api/claude/generate-script` — Script generation via Claude
+- `POST /api/claude/generate-thumbnail-prompt` — Thumbnail prompt generation via Claude
+- `POST /api/thumbnail/generate` — Generate AI thumbnail image (imagen fallback to SVG placeholder)
+- `GET /api/thumbnails/:filename` — Serve generated thumbnail files
 
 ## Frontend App (artifacts/hblab-ops)
 
@@ -76,7 +84,7 @@ artifacts-monorepo/
 ### Modals
 - ModalSettings — API keys (Claude, GCP, YouTube)
 - ModalAdd — Create content item (with Claude meta generation)
-- ModalDetail — View/edit item details, status progression
+- ModalDetail — 3-tab view (INFO / SCRIPT / THUMBNAIL): status management, AI script generation, AI thumbnail generation
 - ModalYtSchedule — YouTube video scheduling
 - ModalTiming — Claude-powered upload timing analyzer
 - ModalOsmuGen — OSMU chain content generator

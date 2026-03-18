@@ -46,6 +46,8 @@ export interface ContentItem {
   ytUrl?: string;
   osmuGenerated?: boolean;
   generatedMeta?: GeneratedMeta | null;
+  generatedScript?: string | null;
+  thumbnailUrl?: string | null;
 }
 
 export interface GeneratedMeta {

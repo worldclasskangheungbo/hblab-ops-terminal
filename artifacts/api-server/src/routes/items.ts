@@ -21,6 +21,8 @@ router.get("/items", async (_req, res) => {
       ytUrl: i.ytUrl || undefined,
       osmuGenerated: i.osmuGenerated,
       generatedMeta: i.generatedMeta || undefined,
+      generatedScript: i.generatedScript || undefined,
+      thumbnailUrl: i.thumbnailUrl || undefined,
     }));
     res.json(mapped);
   } catch (e: any) {
@@ -44,6 +46,8 @@ router.post("/items", async (req, res) => {
       ytUrl: body.ytUrl || null,
       osmuGenerated: body.osmuGenerated || false,
       generatedMeta: body.generatedMeta || null,
+      generatedScript: body.generatedScript || null,
+      thumbnailUrl: body.thumbnailUrl || null,
     }).returning();
     res.status(201).json(item);
   } catch (e: any) {
@@ -55,7 +59,7 @@ router.patch("/items/:id", async (req, res) => {
   try {
     const { id } = req.params;
     const patch: Record<string, any> = {};
-    const allowed = ["title", "channel", "date", "time", "status", "osmu", "memo", "ytId", "ytUrl", "osmuGenerated", "generatedMeta"];
+    const allowed = ["title", "channel", "date", "time", "status", "osmu", "memo", "ytId", "ytUrl", "osmuGenerated", "generatedMeta", "generatedScript", "thumbnailUrl"];
     for (const k of allowed) {
       if (req.body[k] !== undefined) {
         const dbKey = k === "ytId" ? "ytId" : k === "ytUrl" ? "ytUrl" : k === "osmuGenerated" ? "osmuGenerated" : k === "generatedMeta" ? "generatedMeta" : k;
@@ -101,6 +105,8 @@ router.post("/items/sync", async (req, res) => {
         ytUrl: item.ytUrl || null,
         osmuGenerated: item.osmuGenerated || false,
         generatedMeta: item.generatedMeta || null,
+        generatedScript: item.generatedScript || null,
+        thumbnailUrl: item.thumbnailUrl || null,
       }).onConflictDoUpdate({
         target: itemsTable.id,
         set: {
@@ -115,6 +121,8 @@ router.post("/items/sync", async (req, res) => {
           ytUrl: item.ytUrl || null,
           osmuGenerated: item.osmuGenerated || false,
           generatedMeta: item.generatedMeta || null,
+          generatedScript: item.generatedScript || null,
+          thumbnailUrl: item.thumbnailUrl || null,
           updatedAt: new Date(),
         },
       });
