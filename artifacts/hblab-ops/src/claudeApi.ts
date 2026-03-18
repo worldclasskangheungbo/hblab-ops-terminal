@@ -2,6 +2,16 @@ import { useStore } from './store';
 
 const API = '/api';
 
+export async function checkClaudeStatus(): Promise<{ connected: boolean; provider: string }> {
+  try {
+    const r = await fetch(`${API}/claude/status`);
+    if (!r.ok) return { connected: false, provider: 'none' };
+    return r.json();
+  } catch {
+    return { connected: false, provider: 'none' };
+  }
+}
+
 export async function generateMeta(title: string, niche: string) {
   const claudeKey = useStore.getState().claudeKey;
   const r = await fetch(`${API}/claude/generate-meta`, {

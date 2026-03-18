@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { CH_NICHES, CH_COLORS, ContentItem, Channel, YtVideo } from './types';
+import { checkClaudeStatus } from './claudeApi';
 
 export type ViewType = 'cal' | 'kanban' | 'yt' | 'osmu';
 
@@ -78,6 +79,8 @@ interface AppState {
   ytConnected: boolean;
   ytVideos: YtVideo[];
   apiOnline: boolean;
+  claudeConnected: boolean;
+  claudeProvider: string;
 
   setView: (v: ViewType) => void;
   setWeekStart: (d: Date) => void;
@@ -106,6 +109,8 @@ export const useStore = create<AppState>((set, get) => ({
   ytConnected: false,
   ytVideos: [],
   apiOnline: false,
+  claudeConnected: false,
+  claudeProvider: 'none',
 
   setView: (v) => set({ view: v }),
   setWeekStart: (d) => set({ weekStart: d }),
@@ -226,7 +231,15 @@ export const useStore = create<AppState>((set, get) => ({
       items = initSampleItems();
     }
 
-    set({ items, channels, apiOnline, claudeKey, gcpClientId, ytApiKey });
+    let claudeConnected = false;
+    let claudeProvider = 'none';
+    if (apiOnline) {
+      const cs = await checkClaudeStatus();
+      claudeConnected = cs.connected;
+      claudeProvider = cs.provider;
+    }
+
+    set({ items, channels, apiOnline, claudeKey, gcpClientId, ytApiKey, claudeConnected, claudeProvider });
     get().persist();
 
     if (apiOnline) {

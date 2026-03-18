@@ -141,13 +141,14 @@ export function CalendarView() {
 }
 
 function ApiBanner() {
-  const { claudeKey, ytConnected, apiOnline } = useStore();
+  const { claudeConnected, claudeProvider, ytConnected, apiOnline } = useStore();
   const pills = [
-    { label: 'CLAUDE API', ok: !!claudeKey },
+    { label: claudeConnected ? (claudeProvider === 'replit' ? 'CLAUDE (REPLIT)' : 'CLAUDE API') : 'CLAUDE API', ok: claudeConnected },
     { label: 'YOUTUBE DATA', ok: ytConnected },
     { label: 'DB SERVER', ok: apiOnline },
     { label: 'LOCAL STORAGE', ok: true },
   ];
+  const allConnected = claudeConnected && apiOnline;
   return (
     <div className="api-banner">
       {pills.map(p => (
@@ -155,11 +156,15 @@ function ApiBanner() {
           {p.ok ? '●' : '○'} {p.label}
         </div>
       ))}
-      {(!claudeKey) && (
+      {allConnected ? (
+        <span style={{ fontSize: 8, letterSpacing: '1.5px', color: 'var(--ch5)', marginLeft: 8 }}>
+          // ✓ ALL SYSTEMS OPERATIONAL
+        </span>
+      ) : !claudeConnected ? (
         <span style={{ fontSize: 8, letterSpacing: '1.5px', color: 'var(--ch3)', marginLeft: 8 }}>
           // ⚙ CONFIGURE API KEYS TO ENABLE LIVE FEATURES
         </span>
-      )}
+      ) : null}
     </div>
   );
 }
